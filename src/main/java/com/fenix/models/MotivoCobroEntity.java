@@ -14,6 +14,6 @@ public class MotivoCobroEntity {
     @Column(name = "precio_sugerido", nullable = false, precision = 10, scale = 2) private BigDecimal precioSugerido;
     @Enumerated(EnumType.STRING) @Column(length = 8) private EstadoMotivo estado = EstadoMotivo.ACTIVO;
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "usuario_creacion_id", nullable = false) private UsuarioEntity usuarioCreacion;
-    @Column(name = "fecha_creacion", insertable = false, updatable = false) private LocalDateTime fechaCreacion;
+    @Column(name = "fecha_creacion", nullable = false, updatable = false) private LocalDateTime fechaCreacion = LocalDateTime.now(java.time.ZoneId.of("America/Lima"));
     public enum EstadoMotivo { ACTIVO, INACTIVO }
 }

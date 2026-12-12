@@ -14,7 +14,7 @@ public class CargoEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "motivo_cobro_id", nullable = false) private MotivoCobroEntity motivoCobro;
     @Column(nullable = false, length = 250) private String descripcion;
     @Column(nullable = false, precision = 10, scale = 2) private BigDecimal monto;
-    @Column(name = "fecha_cargo", insertable = false, updatable = false) private LocalDateTime fechaCargo;
+    @Column(name = "fecha_cargo", nullable = false, updatable = false) private LocalDateTime fechaCargo = LocalDateTime.now(java.time.ZoneId.of("America/Lima"));
     @Enumerated(EnumType.STRING) @Column(length = 9) private EstadoCargo estado = EstadoCargo.PENDIENTE;
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "usuario_genero_id", nullable = false) private UsuarioEntity usuarioGenero;
     @Column(columnDefinition = "TEXT") private String observaciones;

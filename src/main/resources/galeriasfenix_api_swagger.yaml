@@ -1,0 +1,1381 @@
+
+openapi: 3.0.3
+
+info:
+  title: GALERIASFENIX API
+  description: |
+    API REST para la administración de una asociación de comerciantes.
+
+    Módulos:
+    - Autenticación y usuarios
+    - Puestos comerciales y propietarios
+    - Motivos de cobro
+    - Cargos y deudas
+    - Pagos y comprobantes
+    - Reportes administrativos
+    - Portal del propietario
+
+  version: 1.0.0
+
+servers:
+  - url: https://localhost:7000/api/v1
+    description: Servidor de desarrollo
+
+tags:
+  - name: Autenticacion
+  - name: Usuarios
+  - name: Puestos
+  - name: Historial
+  - name: Motivos de cobro
+  - name: Cargos
+  - name: Pagos
+  - name: Reportes
+  - name: Portal propietario
+
+security:
+  - BearerAuth: []
+
+paths:
+
+  # ==========================================
+  # AUTENTICACION
+  # ==========================================
+
+  /auth/login:
+    post:
+      tags: [Autenticacion]
+      summary: Iniciar sesión
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Inicio de sesión exitoso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [Autenticacion]
+      summary: Obtener información del usuario autenticado
+      responses:
+        '200':
+          description: Datos del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Autenticacion]
+      summary: Cerrar sesión
+      responses:
+        '200':
+          description: Sesión cerrada correctamente
+
+
+  # ==========================================
+  # USUARIOS
+  # ==========================================
+
+  /usuarios:
+    get:
+      tags: [Usuarios]
+      summary: Listar usuarios
+      description: Solo ADMINISTRADOR.
+      parameters:
+        - $ref: '#/components/parameters/Estado'
+        - name: rolId
+          in: query
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Lista de usuarios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioListResponse'
+
+    post:
+      tags: [Usuarios]
+      summary: Registrar usuario
+      description: Solo ADMINISTRADOR. Permite crear cuentas de propietarios y administradores.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioCreate'
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /usuarios/{usuarioId}:
+    parameters:
+      - $ref: '#/components/parameters/UsuarioId'
+
+    get:
+      tags: [Usuarios]
+      summary: Consultar usuario por ID
+      description: Solo ADMINISTRADOR.
+      responses:
+        '200':
+          description: Usuario encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Usuarios]
+      summary: Actualizar usuario
+      description: Solo ADMINISTRADOR.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioUpdate'
+      responses:
+        '200':
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+
+  /usuarios/{usuarioId}/estado:
+    patch:
+      tags: [Usuarios]
+      summary: Activar o desactivar usuario
+      description: Solo ADMINISTRADOR. No elimina su historial.
+      parameters:
+        - $ref: '#/components/parameters/UsuarioId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado:
+                  type: string
+                  enum: [ACTIVO, INACTIVO]
+      responses:
+        '200':
+          description: Estado actualizado
+
+
+  # ==========================================
+  # PUESTOS
+  # ==========================================
+
+  /puestos:
+    get:
+      tags: [Puestos]
+      summary: Listar puestos
+      description: El administrador puede consultar todos los puestos. El propietario solo los propios.
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [OCUPADO, DESOCUPADO]
+        - name: usuarioId
+          in: query
+          description: Filtro disponible únicamente para el administrador.
+          schema:
+            type: integer
+        - name: codigo
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Lista de puestos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PuestoListResponse'
+
+    post:
+      tags: [Puestos]
+      summary: Registrar puesto
+      description: Solo ADMINISTRADOR.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PuestoCreate'
+      responses:
+        '201':
+          description: Puesto registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Puesto'
+
+  /puestos/{puestoId}:
+    parameters:
+      - $ref: '#/components/parameters/PuestoId'
+
+    get:
+      tags: [Puestos]
+      summary: Consultar detalle de puesto
+      responses:
+        '200':
+          description: Detalle del puesto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Puesto'
+
+    put:
+      tags: [Puestos]
+      summary: Actualizar información del puesto
+      description: Solo ADMINISTRADOR. No modifica directamente el propietario.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PuestoUpdate'
+      responses:
+        '200':
+          description: Puesto actualizado
+
+  /puestos/{puestoId}/asignar:
+    post:
+      tags: [Puestos]
+      summary: Asignar propietario a un puesto
+      description: Solo ADMINISTRADOR. El puesto debe estar desocupado.
+      parameters:
+        - $ref: '#/components/parameters/PuestoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuarioId]
+              properties:
+                usuarioId:
+                  type: integer
+                observacion:
+                  type: string
+      responses:
+        '200':
+          description: Propietario asignado
+        '409':
+          description: El puesto ya está ocupado
+
+  /puestos/{puestoId}/cambiar-propietario:
+    post:
+      tags: [Puestos]
+      summary: Cambiar propietario de un puesto
+      description: |
+        Solo ADMINISTRADOR.
+        Finaliza la asignación anterior, registra la nueva y actualiza
+        el propietario actual dentro de una transacción.
+        No modifica las deudas históricas.
+      parameters:
+        - $ref: '#/components/parameters/PuestoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nuevoUsuarioId]
+              properties:
+                nuevoUsuarioId:
+                  type: integer
+                observacion:
+                  type: string
+      responses:
+        '200':
+          description: Propietario cambiado
+        '409':
+          description: No se pudo realizar el cambio
+
+  /puestos/{puestoId}/desocupar:
+    post:
+      tags: [Puestos]
+      summary: Desocupar un puesto
+      description: Solo ADMINISTRADOR. Finaliza la asignación actual y conserva el historial.
+      parameters:
+        - $ref: '#/components/parameters/PuestoId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                observacion:
+                  type: string
+      responses:
+        '200':
+          description: Puesto desocupado
+
+
+  # ==========================================
+  # HISTORIAL DE PROPIETARIOS
+  # ==========================================
+
+  /puestos/{puestoId}/historial:
+    get:
+      tags: [Historial]
+      summary: Consultar historial de propietarios de un puesto
+      description: Solo ADMINISTRADOR.
+      parameters:
+        - $ref: '#/components/parameters/PuestoId'
+      responses:
+        '200':
+          description: Historial de asignaciones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistorialPropietario'
+
+  /usuarios/{usuarioId}/historial-puestos:
+    get:
+      tags: [Historial]
+      summary: Consultar historial de puestos de un propietario
+      description: Solo ADMINISTRADOR.
+      parameters:
+        - $ref: '#/components/parameters/UsuarioId'
+      responses:
+        '200':
+          description: Historial de puestos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistorialPropietario'
+
+
+  # ==========================================
+  # MOTIVOS DE COBRO
+  # ==========================================
+
+  /motivos-cobro:
+    get:
+      tags: [Motivos de cobro]
+      summary: Listar motivos de cobro
+      parameters:
+        - $ref: '#/components/parameters/Estado'
+      responses:
+        '200':
+          description: Lista de motivos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MotivoCobro'
+
+    post:
+      tags: [Motivos de cobro]
+      summary: Registrar motivo de cobro
+      description: Solo ADMINISTRADOR.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MotivoCobroCreate'
+      responses:
+        '201':
+          description: Motivo creado
+
+  /motivos-cobro/{motivoId}:
+    parameters:
+      - name: motivoId
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    get:
+      tags: [Motivos de cobro]
+      summary: Consultar motivo de cobro
+      responses:
+        '200':
+          description: Motivo encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MotivoCobro'
+
+    put:
+      tags: [Motivos de cobro]
+      summary: Actualizar motivo de cobro
+      description: Solo ADMINISTRADOR. No modifica cargos existentes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MotivoCobroCreate'
+      responses:
+        '200':
+          description: Motivo actualizado
+
+  /motivos-cobro/{motivoId}/estado:
+    patch:
+      tags: [Motivos de cobro]
+      summary: Activar o desactivar motivo
+      description: Solo ADMINISTRADOR.
+      parameters:
+        - name: motivoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado:
+                  type: string
+                  enum: [ACTIVO, INACTIVO]
+      responses:
+        '200':
+          description: Estado actualizado
+
+
+  # ==========================================
+  # CARGOS Y DEUDAS
+  # ==========================================
+
+  /cargos:
+    get:
+      tags: [Cargos]
+      summary: Listar cargos
+      description: |
+        El administrador puede consultar todos los cargos y filtrar.
+        El propietario solo puede consultar sus propios cargos.
+      parameters:
+        - name: usuarioId
+          in: query
+          description: Filtro exclusivo para ADMINISTRADOR.
+          schema:
+            type: integer
+        - name: puestoId
+          in: query
+          schema:
+            type: integer
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [PENDIENTE, PAGADO]
+        - name: fechaDesde
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: fechaHasta
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Lista de cargos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CargoListResponse'
+
+    post:
+      tags: [Cargos]
+      summary: Generar cargo individual
+      description: |
+        Solo ADMINISTRADOR.
+        El puesto debe estar ocupado. El propietario se obtiene
+        del propietario actual del puesto, no del cliente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CargoCreate'
+      responses:
+        '201':
+          description: Cargo generado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+        '409':
+          description: Puesto desocupado o datos incompatibles
+
+  /cargos/generacion-masiva:
+    post:
+      tags: [Cargos]
+      summary: Generar cargos para varios puestos
+      description: |
+        Solo ADMINISTRADOR.
+        Genera un cargo independiente por cada puesto ocupado seleccionado.
+        Todos los cargos pertenecen al propietario actual de cada puesto.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CargoMasivoCreate'
+      responses:
+        '201':
+          description: Cargos generados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Cargo'
+        '400':
+          description: Selección inválida
+        '409':
+          description: Uno o más puestos están desocupados
+
+  /cargos/{cargoId}:
+    parameters:
+      - name: cargoId
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    get:
+      tags: [Cargos]
+      summary: Consultar detalle de cargo
+      description: El propietario solo puede consultar sus propios cargos.
+      responses:
+        '200':
+          description: Detalle del cargo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cargo'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cargos/{cargoId}/estado:
+    patch:
+      tags: [Cargos]
+      summary: Actualizar estado de un cargo
+      description: |
+        Solo ADMINISTRADOR.
+        Uso administrativo excepcional. Un cargo pagado no debe volver
+        a pendiente si existe un pago registrado.
+      parameters:
+        - name: cargoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado:
+                  type: string
+                  enum: [PENDIENTE, PAGADO]
+      responses:
+        '200':
+          description: Estado actualizado
+        '409':
+          description: Transición de estado no permitida
+
+
+  # ==========================================
+  # PAGOS
+  # ==========================================
+
+  /pagos:
+    get:
+      tags: [Pagos]
+      summary: Listar pagos
+      description: |
+        El administrador puede consultar todos los pagos.
+        El propietario solo puede consultar sus propios pagos.
+      parameters:
+        - name: usuarioId
+          in: query
+          description: Filtro exclusivo para ADMINISTRADOR.
+          schema:
+            type: integer
+        - name: fechaDesde
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: fechaHasta
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Lista de pagos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagoListResponse'
+
+    post:
+      tags: [Pagos]
+      summary: Registrar pago
+      description: |
+        Solo ADMINISTRADOR.
+        Todos los cargos deben pertenecer al mismo propietario,
+        estar pendientes y pagarse por su importe completo.
+        El pago, sus detalles y la actualización de cargos deben
+        ejecutarse dentro de una transacción.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PagoCreate'
+      responses:
+        '201':
+          description: Pago registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pago'
+        '400':
+          description: Datos o importes incorrectos
+        '409':
+          description: Cargo pagado, duplicado o perteneciente a otro propietario
+
+  /pagos/{pagoId}:
+    parameters:
+      - name: pagoId
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    get:
+      tags: [Pagos]
+      summary: Consultar detalle de pago
+      description: El propietario solo puede consultar sus propios pagos.
+      responses:
+        '200':
+          description: Detalle del pago
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pago'
+
+  /pagos/{pagoId}/comprobante:
+    get:
+      tags: [Pagos]
+      summary: Obtener comprobante HTML
+      description: |
+        Devuelve el comprobante de pago en HTML para visualizarlo
+        en un modal del portal o de la administración.
+      parameters:
+        - name: pagoId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Comprobante HTML
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+
+  # ==========================================
+  # REPORTES
+  # ==========================================
+
+  /reportes/caja-diaria:
+    get:
+      tags: [Reportes]
+      summary: Obtener reporte de caja diaria
+      description: Solo ADMINISTRADOR.
+      parameters:
+        - name: fecha
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Reporte de caja
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReporteCaja'
+
+  /reportes/deudas-por-propietario:
+    get:
+      tags: [Reportes]
+      summary: Obtener reporte de deudas por propietario
+      description: Solo ADMINISTRADOR.
+      parameters:
+        - name: usuarioId
+          in: query
+          schema:
+            type: integer
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [PENDIENTE, PAGADO]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Reporte de deudas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReporteDeudaPropietario'
+
+
+  # ==========================================
+  # PORTAL DEL PROPIETARIO
+  # ==========================================
+
+  /portal/mis-puestos:
+    get:
+      tags: [Portal propietario]
+      summary: Consultar mis puestos actuales
+      description: Solo PROPIETARIO. No acepta usuarioId del cliente.
+      responses:
+        '200':
+          description: Puestos del propietario autenticado
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Puesto'
+
+  /portal/mis-cargos:
+    get:
+      tags: [Portal propietario]
+      summary: Consultar mis cargos
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [PENDIENTE, PAGADO]
+      responses:
+        '200':
+          description: Cargos del propietario autenticado
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Cargo'
+
+  /portal/mis-pagos:
+    get:
+      tags: [Portal propietario]
+      summary: Consultar mi historial de pagos
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Pagos del propietario autenticado
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pago'
+
+  /portal/mis-deudas/resumen:
+    get:
+      tags: [Portal propietario]
+      summary: Consultar resumen de deudas pendientes
+      responses:
+        '200':
+          description: Resumen de deudas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenDeudas'
+
+
+# ==========================================
+# COMPONENTES Y MODELOS
+# ==========================================
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+
+    UsuarioId:
+      name: usuarioId
+      in: path
+      required: true
+      schema:
+        type: integer
+
+    PuestoId:
+      name: puestoId
+      in: path
+      required: true
+      schema:
+        type: integer
+
+    Estado:
+      name: estado
+      in: query
+      schema:
+        type: string
+        enum: [ACTIVO, INACTIVO]
+
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    PageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+
+    Unauthorized:
+      description: No autenticado o token inválido
+
+    BadRequest:
+      description: Solicitud incorrecta
+
+    NotFound:
+      description: Recurso no encontrado
+
+  schemas:
+
+    # AUTENTICACION
+
+    LoginRequest:
+      type: object
+      required: [nombreUsuario, password]
+      properties:
+        nombreUsuario:
+          type: string
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+        usuario:
+          $ref: '#/components/schemas/Usuario'
+
+    # USUARIOS
+
+    Usuario:
+      type: object
+      properties:
+        usuarioId:
+          type: integer
+        nombres:
+          type: string
+        apellidos:
+          type: string
+        tipoDocumento:
+          type: string
+        numeroDocumento:
+          type: string
+        telefono:
+          type: string
+        correo:
+          type: string
+        direccion:
+          type: string
+        nombreUsuario:
+          type: string
+        rol:
+          type: string
+          enum: [ADMINISTRADOR, PROPIETARIO]
+        estado:
+          type: string
+          enum: [ACTIVO, INACTIVO]
+        fechaRegistro:
+          type: string
+          format: date-time
+
+    UsuarioCreate:
+      type: object
+      required: [nombreUsuario, password, rolId]
+      properties:
+        nombres:
+          type: string
+        apellidos:
+          type: string
+        tipoDocumento:
+          type: string
+        numeroDocumento:
+          type: string
+        telefono:
+          type: string
+        correo:
+          type: string
+          format: email
+        direccion:
+          type: string
+        nombreUsuario:
+          type: string
+        password:
+          type: string
+          format: password
+        rolId:
+          type: integer
+          description: 1 ADMINISTRADOR, 2 PROPIETARIO
+
+    UsuarioUpdate:
+      type: object
+      properties:
+        nombres:
+          type: string
+        apellidos:
+          type: string
+        tipoDocumento:
+          type: string
+        numeroDocumento:
+          type: string
+        telefono:
+          type: string
+        correo:
+          type: string
+          format: email
+        direccion:
+          type: string
+
+    UsuarioListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Usuario'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    # PUESTOS
+
+    Puesto:
+      type: object
+      properties:
+        puestoId:
+          type: integer
+        codigo:
+          type: string
+          example: A001
+        descripcion:
+          type: string
+        ubicacion:
+          type: string
+        usuarioId:
+          type: integer
+          nullable: true
+        propietario:
+          type: string
+          nullable: true
+        estado:
+          type: string
+          enum: [OCUPADO, DESOCUPADO]
+        fechaRegistro:
+          type: string
+          format: date-time
+
+    PuestoCreate:
+      type: object
+      required: [codigo]
+      properties:
+        codigo:
+          type: string
+        descripcion:
+          type: string
+        ubicacion:
+          type: string
+
+    PuestoUpdate:
+      type: object
+      properties:
+        descripcion:
+          type: string
+        ubicacion:
+          type: string
+        observaciones:
+          type: string
+
+    PuestoListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Puesto'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    HistorialPropietario:
+      type: object
+      properties:
+        historialId:
+          type: integer
+        puestoId:
+          type: integer
+        codigoPuesto:
+          type: string
+        usuarioId:
+          type: integer
+        propietario:
+          type: string
+        fechaInicio:
+          type: string
+          format: date-time
+        fechaFin:
+          type: string
+          format: date-time
+          nullable: true
+        observacion:
+          type: string
+
+    # MOTIVOS DE COBRO
+
+    MotivoCobro:
+      type: object
+      properties:
+        motivoCobroId:
+          type: integer
+        nombre:
+          type: string
+        descripcion:
+          type: string
+        precioSugerido:
+          type: number
+          format: double
+        estado:
+          type: string
+          enum: [ACTIVO, INACTIVO]
+
+    MotivoCobroCreate:
+      type: object
+      required: [nombre, precioSugerido]
+      properties:
+        nombre:
+          type: string
+        descripcion:
+          type: string
+        precioSugerido:
+          type: number
+          format: double
+          minimum: 0.01
+
+    # CARGOS
+
+    Cargo:
+      type: object
+      properties:
+        cargoId:
+          type: integer
+        usuarioId:
+          type: integer
+        propietario:
+          type: string
+        puestoId:
+          type: integer
+        codigoPuesto:
+          type: string
+        motivoCobroId:
+          type: integer
+        motivo:
+          type: string
+        descripcion:
+          type: string
+        monto:
+          type: number
+          format: double
+        fechaCargo:
+          type: string
+          format: date-time
+        estado:
+          type: string
+          enum: [PENDIENTE, PAGADO]
+
+    CargoCreate:
+      type: object
+      required: [puestoId, motivoCobroId, monto]
+      properties:
+        puestoId:
+          type: integer
+        motivoCobroId:
+          type: integer
+        descripcion:
+          type: string
+        monto:
+          type: number
+          format: double
+          minimum: 0.01
+        observaciones:
+          type: string
+
+    CargoMasivoCreate:
+      type: object
+      required: [puestoIds, motivoCobroId, monto]
+      properties:
+        puestoIds:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+        motivoCobroId:
+          type: integer
+        descripcion:
+          type: string
+        monto:
+          type: number
+          format: double
+          minimum: 0.01
+        observaciones:
+          type: string
+
+    CargoListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cargo'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    # PAGOS
+
+    Pago:
+      type: object
+      properties:
+        pagoId:
+          type: integer
+        numeroComprobante:
+          type: string
+        usuarioId:
+          type: integer
+        propietario:
+          type: string
+        fechaPago:
+          type: string
+          format: date-time
+        metodoPago:
+          type: string
+          enum: [EFECTIVO, TRANSFERENCIA, DEPOSITO, OTRO]
+        montoTotal:
+          type: number
+          format: double
+        numeroOperacion:
+          type: string
+          nullable: true
+        detalles:
+          type: array
+          items:
+            $ref: '#/components/schemas/PagoDetalle'
+
+    PagoCreate:
+      type: object
+      required: [usuarioId, metodoPago, cargoIds]
+      properties:
+        usuarioId:
+          type: integer
+        metodoPago:
+          type: string
+          enum: [EFECTIVO, TRANSFERENCIA, DEPOSITO, OTRO]
+        numeroOperacion:
+          type: string
+        observaciones:
+          type: string
+        cargoIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+          description: Identificadores de cargos que se cancelarán completamente.
+
+    PagoDetalle:
+      type: object
+      properties:
+        pagoDetalleId:
+          type: integer
+        cargoId:
+          type: integer
+        codigoPuesto:
+          type: string
+        descripcionCargo:
+          type: string
+        montoPagado:
+          type: number
+          format: double
+
+    PagoListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pago'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    # REPORTES
+
+    ReporteCaja:
+      type: object
+      properties:
+        fecha:
+          type: string
+          format: date
+        cantidadPagos:
+          type: integer
+        totalRecaudado:
+          type: number
+          format: double
+        efectivo:
+          type: number
+          format: double
+        transferencia:
+          type: number
+          format: double
+        deposito:
+          type: number
+          format: double
+        otros:
+          type: number
+          format: double
+        pagos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pago'
+
+    ReporteDeudaPropietario:
+      type: object
+      properties:
+        usuarioId:
+          type: integer
+        propietario:
+          type: string
+        cantidadCargosPendientes:
+          type: integer
+        totalPendiente:
+          type: number
+          format: double
+        cargos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cargo'
+
+    ResumenDeudas:
+      type: object
+      properties:
+        cantidadCargosPendientes:
+          type: integer
+        totalPendiente:
+          type: number
+          format: double
+        cantidadCargosPagados:
+          type: integer
+        totalPagado:
+          type: number
+          format: double

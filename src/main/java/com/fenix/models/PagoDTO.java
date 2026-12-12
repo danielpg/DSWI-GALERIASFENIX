@@ -1,19 +1,22 @@
 package com.fenix.models;
 
-import jakarta.validation.constraints.*;
-import lombok.*;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.*;
+import java.util.List;
+import lombok.*;
 
-@Data @Builder @NoArgsConstructor @AllArgsConstructor
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class PagoDTO {
-    private Long id;
-    @NotBlank @Size(max = 30) private String numeroComprobante;
-    @NotNull private Long usuarioId;
-    private LocalDateTime fechaPago;
-    @NotNull private PagoEntity.MetodoPago metodoPago;
-    @NotNull @DecimalMin(value = "0.01") @Digits(integer = 8, fraction = 2) private BigDecimal montoTotal;
-    @Size(max = 100) private String numeroOperacion;
-    private String observaciones;
-    @NotNull private Long usuarioRegistroId;
+    private Long pagoId;
+    private String numeroComprobante;
+    private Long usuarioId;
+    private String propietario;
+    private OffsetDateTime fechaPago;
+    private PagoEntity.MetodoPago metodoPago;
+    private BigDecimal montoTotal;
+    private String numeroOperacion;
+    private List<PagoDetalleDTO> detalles;
 }

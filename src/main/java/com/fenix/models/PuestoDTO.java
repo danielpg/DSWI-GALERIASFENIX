@@ -1,18 +1,22 @@
 package com.fenix.models;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.List;
 import lombok.*;
-import java.time.LocalDateTime;
 
-@Data @Builder @NoArgsConstructor @AllArgsConstructor
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class PuestoDTO {
-    private Long id;
-    @NotBlank @Size(max = 10) private String codigo;
-    @Size(max = 150) private String descripcion;
-    @Size(max = 150) private String ubicacion;
+    private Long puestoId;
+    private String codigo;
+    private String descripcion;
+    private String ubicacion;
     private Long usuarioId;
+    private String propietario;
     private PuestoEntity.EstadoPuesto estado;
-    private LocalDateTime fechaRegistro;
+    private OffsetDateTime fechaRegistro;
     private String observaciones;
 }

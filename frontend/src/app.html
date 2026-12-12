@@ -1,0 +1,218 @@
+@if(initializing()){
+  <main class="initial"><p role="status">Comprobando sesión…</p></main>
+} @else if(api.usuario(); as user) {
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="mark" aria-hidden="true">F</span><div>Galerías Fénix<small>Asociación de comerciantes</small></div></div>
+      <p class="nav-label">{{api.esAdmin() ? 'ADMINISTRACIÓN' : 'PORTAL DEL PROPIETARIO'}}</p>
+      <nav aria-label="Módulos">
+        @for(n of nav; track n.id){
+          <button class="nav-button" type="button" [class.active]="tab()===n.id"
+            [attr.aria-current]="tab()===n.id?'page':null" [disabled]="busy()" (click)="open(n.id)">{{n.label}}</button>
+        }
+      </nav>
+    </aside>
+    <div class="main-shell">
+      <header class="bar">
+        <div><strong>{{user.nombres || user.nombreUsuario}}</strong><small>{{api.esAdmin() ? 'Administrador' : 'Propietario'}}</small></div>
+        <button class="secondary compact" type="button" [disabled]="busy()" (click)="signOut()">Cerrar sesión</button>
+      </header>
+      <main>
+        <div class="heading">
+          <div><p class="eyebrow">{{api.esAdmin() ? 'PANEL ADMINISTRATIVO' : 'MI CUENTA'}}</p><h1>{{section?.label}}</h1><p>{{section?.hint}}</p></div>
+          @if(primaryLabel){
+            <button class="primary" type="button" [disabled]="busy()" (click)="newRecord()">{{primaryLabel}}</button>
+          }
+        </div>
+
+        @if(error() && !wizard() && !editor() && !detail()){<p class="notice error" role="alert">{{error()}}</p>}
+        @if(success()){<div class="notice success" role="status">{{success()}} @if(registered();as p){<button class="secondary compact" type="button" (click)="receipt(p.pagoId)">Ver comprobante</button>}</div>}
+
+        @if(tab()==='inicio'){
+          @if(loading()){<p class="notice" role="status">Cargando indicadores…</p>}
+          <div class="kpis shortcuts">
+            @for(n of shortcuts;track n.id){
+              <button class="surface" type="button" (click)="open(n.id)">
+                <strong>{{metrics()[n.id] ?? n.label}}</strong>
+                <span>{{metrics()[n.id] === undefined ? n.hint : (n.id==='cargos' ? 'Cargos pendientes' : n.id==='usuarios' ? 'Propietarios' : n.label)}}</span>
+              </button>
+            }
+          </div>
+        } @else if(tab()==='reportes'){
+          <div class="segments" aria-label="Tipo de reporte">
+            <button class="secondary" type="button" [class.selected]="reportKind()==='caja'" (click)="chooseReport('caja')">Caja diaria</button>
+            <button class="secondary" type="button" [class.selected]="reportKind()==='deudas'" (click)="chooseReport('deudas')">Deudas por propietario</button>
+          </div>
+          <form class="filters surface" (ngSubmit)="loadReport()">
+            @if(reportKind()==='caja'){
+              <label>Fecha<input name="fecha" type="date" required [(ngModel)]="reportFilters['fecha']"></label>
+            }@else{
+              <label>Propietario<select name="owner" [(ngModel)]="reportFilters['usuarioId']"><option [ngValue]="null">Todos</option>
+                @for(o of ownerOptions; track o.value){<option [ngValue]="o.value">{{o.label}}</option>}
+              </select></label>
+              <label>Estado<select name="estado" [(ngModel)]="reportFilters['estado']">@for(o of debts; track o.value){<option [ngValue]="o.value">{{o.label}}</option>}</select></label>
+            }
+            <button class="primary" type="submit" [disabled]="loading()">Consultar</button>
+          </form>
+          @if(loading()){<p class="notice" role="status">Cargando reporte…</p>}
+          @else if(reportKind()==='caja'){
+            @if(reportCaja();as report){
+              <div class="kpis">
+                <article><span>Pagos registrados</span><strong>{{report['cantidadPagos']}}</strong></article>
+                <article><span>Total recaudado</span><strong>{{money(num(report['totalRecaudado']))}}</strong></article>
+                <article><span>Efectivo</span><strong>{{money(num(report['efectivo']))}}</strong></article>
+                <article><span>Transferencia</span><strong>{{money(num(report['transferencia']))}}</strong></article>
+                <article><span>Depósito</span><strong>{{money(num(report['deposito']))}}</strong></article>
+                <article><span>Otros métodos</span><strong>{{money(num(report['otros']))}}</strong></article>
+              </div>
+              <section class="surface"><h2>Operaciones · {{report['fecha']}}</h2>
+                <gf-table [columns]="pagoCols" [rows]="items(report['pagos'])" />
+              </section>
+            }
+          } @else if(reportDeudas();as report){
+            @for(r of report;track r['usuarioId']){
+              <section class="surface report-owner"><h2>{{r['propietario'] || 'Propietario'}}</h2>
+                <p>{{r['cantidadCargosPendientes']}} cargos pendientes · {{money(num(r['totalPendiente']))}}</p>
+                <gf-table [columns]="cargoCols" [rows]="items(r['cargos'])" />
+              </section>
+            } @empty {<p class="surface empty">No hay registros para estos filtros.</p>}
+            <div class="pager">
+              <button class="secondary compact" type="button" [disabled]="reportPage<=1" (click)="loadReport(reportPage-1)">Anterior</button>
+              <span>Página {{reportPage}}</span>
+              <button class="secondary compact" type="button" [disabled]="report.length<pageSize" (click)="loadReport(reportPage+1)">Siguiente</button>
+            </div>
+          }
+        } @else if(tab()==='portal/mis-deudas/resumen'){
+          @if(loading()){<p class="notice" role="status">Cargando resumen…</p>}
+          @else if(!error()){
+            <div class="kpis">
+              <article><span>Cargos pendientes</span><strong>{{state()['cantidadCargosPendientes'] ?? 0}}</strong></article>
+              <article><span>Total pendiente</span><strong>{{money(num(state()['totalPendiente']))}}</strong></article>
+              <article><span>Cargos pagados</span><strong>{{state()['cantidadCargosPagados'] ?? 0}}</strong></article>
+              <article><span>Total pagado</span><strong>{{money(num(state()['totalPagado']))}}</strong></article>
+            </div>
+            <div class="segments">
+              <button class="primary" type="button" (click)="open('portal/mis-cargos')">Revisar mis cargos</button>
+              <button class="secondary" type="button" (click)="open('portal/mis-pagos')">Revisar mis pagos</button>
+            </div>
+          }
+        } @else {
+          @if(filtersForTab.length){
+            <form class="filters surface" (ngSubmit)="applyFilters()">
+              <gf-fields [fields]="filtersForTab" [values]="filters" />
+              <div class="segments">
+                <button class="primary" type="submit" [disabled]="loading()">Filtrar</button>
+                <button class="secondary" type="button" (click)="clearFilters()">Limpiar</button>
+              </div>
+            </form>
+          }
+          @if(loading()){<p class="notice" role="status">Cargando registros…</p>}
+          @else{
+            <section class="surface table-surface">
+              <gf-table [columns]="columns" [rows]="rows()" [actions]="actions" (selected)="action($event)" />
+              @if(isPaged){
+                <div class="pager">
+                  <button class="secondary compact" type="button" [disabled]="page()<=1" (click)="changePage(-1)">Anterior</button>
+                  <span>Página {{page()}} · {{count()}} {{tab()==='portal/mis-pagos' ? 'en esta página' : 'registros'}}</span>
+                  <button class="secondary compact" type="button" [disabled]="!hasNext" (click)="changePage(1)">Siguiente</button>
+                </div>
+              }
+            </section>
+          }
+        }
+      </main>
+    </div>
+  </div>
+  @if(editor(); as ed){
+    <div class="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="edit-title" (keydown.escape)="dismiss()">
+      <div class="dialog-title"><h2 id="edit-title">{{ed.title}}</h2><button class="secondary compact" type="button" [disabled]="busy()" (click)="dismiss()">Cerrar</button></div>
+      @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
+      @if(ed.path.endsWith('/desocupar')){<p>El puesto quedará desocupado. Sus asignaciones y deudas anteriores se conservan.</p>}
+      <form (ngSubmit)="saveEditor()">
+        <gf-fields [fields]="ed.fields" [values]="ed.values" />
+        <div class="dialog-actions"><button class="primary" type="submit" [disabled]="busy()">{{busy()?'Guardando…':'Confirmar'}}</button></div>
+      </form>
+    </section></div>
+  }
+  @if(wizard(); as mode){
+    <div class="overlay"><section class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="flow-title" (keydown.escape)="dismiss()">
+      <div class="dialog-title"><h2 id="flow-title">{{mode==='cargo'?'Generar cargos':'Registrar pago'}}</h2><button class="secondary compact" type="button" [disabled]="busy()" (click)="dismiss()">Cerrar</button></div>
+      @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
+      @if(mode==='cargo'){
+        <form (ngSubmit)="submitCharge()">
+          <div class="fields">
+            <label>Motivo de cobro *<select name="motivoId" [(ngModel)]="charge['motivoCobroId']" (ngModelChange)="chooseMotivo($event)" required><option [ngValue]="null">Seleccionar…</option>
+              @for(m of chargeMotives();track m.motivoCobroId){<option [ngValue]="m.motivoCobroId">{{m.nombre}}</option>}
+            </select></label>
+            <label>Importe por puesto (S/) *<input name="monto" type="number" min="0.01" step="0.01" required [(ngModel)]="charge['monto']"></label>
+            <label>Descripción<input name="descripcion" maxlength="250" [(ngModel)]="charge['descripcion']"></label>
+            <label>Observaciones<input name="observaciones" maxlength="300" [(ngModel)]="charge['observaciones']"></label>
+          </div>
+          <fieldset class="choices"><legend>Puestos ocupados</legend>
+            @for(p of chargePlaces();track p.puestoId){
+              <label class="choice"><input type="checkbox" [checked]="selectedIds().includes(p.puestoId)" (change)="toggle(p.puestoId,$any($event.target).checked)" [disabled]="busy()">
+                <strong>{{p.codigo}}</strong><span>{{p['propietario']}}</span>
+              </label>
+            }
+          </fieldset>
+          <p class="help">Se generará un cargo independiente por puesto seleccionado.</p>
+          <div class="dialog-actions"><strong>Total: {{money(cargoTotal)}}</strong><button class="primary" type="submit" [disabled]="busy()||!selectedIds().length">Generar {{selectedIds().length || ''}}</button></div>
+        </form>
+      }@else{
+        <form (ngSubmit)="submitPayment()">
+          <div class="fields">
+            <label>Propietario *<select name="usuarioId" [(ngModel)]="payment['usuarioId']" (ngModelChange)="chooseOwner($event)" required><option [ngValue]="null">Seleccionar…</option>
+              @for(o of ownerOptions;track o.value){<option [ngValue]="o.value">{{o.label}}</option>}
+            </select></label>
+            <label>Método *<select name="metodo" [(ngModel)]="payment['metodoPago']" required>
+              @for(m of methods;track m.value){<option [ngValue]="m.value">{{m.label}}</option>}
+            </select></label>
+            <label>N.º de operación @if(payment['metodoPago']==='TRANSFERENCIA'||payment['metodoPago']==='DEPOSITO'){ * }
+              <input name="operacion" maxlength="80" [(ngModel)]="payment['numeroOperacion']"></label>
+            <label>Observaciones<input name="obs" maxlength="300" [(ngModel)]="payment['observaciones']"></label>
+          </div>
+          <fieldset class="choices"><legend>Cargos pendientes</legend>
+            @if(pendingLoading()){<p role="status">Consultando cargos…</p>}
+            @else if(!payment['usuarioId']){<p>Selecciona al propietario.</p>}
+            @else{
+              @for(c of pending();track c.cargoId){
+                <label class="choice"><input type="checkbox" [checked]="selectedIds().includes(c.cargoId)" (change)="toggle(c.cargoId,$any($event.target).checked)" [disabled]="busy()">
+                  <strong>{{c.codigoPuesto}}</strong><span>{{c.motivo || c['descripcion']}}</span><strong>{{money(num(c.monto))}}</strong>
+                </label>
+              }@empty{<p>El propietario no tiene cargos pendientes.</p>}
+            }
+          </fieldset>
+          <p class="help">Se pagan cargos completos. No se aceptan pagos parciales.</p>
+          <div class="dialog-actions"><strong>Total: {{money(pagoTotal)}}</strong><button class="primary" type="submit" [disabled]="busy()||pendingLoading()||!selectedIds().length">Confirmar pago</button></div>
+        </form>
+      }
+    </section></div>
+  }
+  @if(detail(); as d){
+    <div class="overlay"><section class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="detail-title" (keydown.escape)="dismiss()">
+      <div class="dialog-title"><h2 id="detail-title">{{d.title}}</h2><button class="secondary compact" type="button" (click)="dismiss()">Cerrar</button></div>
+      @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
+      @if(d.html){<iframe [src]="d.html" title="Comprobante de pago" sandbox="" referrerpolicy="no-referrer"></iframe>}
+      @if(d.data;as data){<dl class="detail-fields">@for(f of detailFields(data);track f.label){<div><dt>{{f.label}}</dt><dd>{{f.value}}</dd></div>}</dl>}
+      @if(d.columns;as cols){<gf-table [columns]="cols" [rows]="d.rows || []" />}
+    </section></div>
+  }
+} @else {
+  <main class="login-shell">
+    <section class="intro"><div class="brand"><span class="mark" aria-hidden="true">F</span><div>Galerías Fénix<small>Asociación de comerciantes</small></div></div>
+      <div><p class="eyebrow">GESTIÓN DE LA GALERÍA</p><h1>Administra puestos.<br>Consulta tus pagos.</h1><p>Un solo lugar para gestionar puestos comerciales, cargos y comprobantes.</p></div>
+      <div class="intro-footer">Administración y portal del propietario</div>
+    </section>
+    <section class="sign-in">
+      <form class="login-card" (ngSubmit)="signIn()">
+        <div class="phone-brand">Galerías Fénix</div>
+        <p class="eyebrow">ACCESO AL SISTEMA</p><h2>Iniciar sesión</h2>
+        <p class="help">Ingresa con la cuenta que te asignó la administración.</p>
+        <label>Usuario<input name="username" autocomplete="username" [(ngModel)]="loginUser" required></label>
+        <label>Contraseña<input name="password" autocomplete="current-password" type="password" [(ngModel)]="loginPassword" required></label>
+        @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
+        <button class="primary" type="submit" [disabled]="busy()">{{busy()?'Ingresando…':'Ingresar'}}</button>
+      </form>
+    </section>
+  </main>
+}

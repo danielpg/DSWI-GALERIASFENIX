@@ -1,12 +1,2 @@
 package com.fenix.models;
-
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class AuthResponse {
-    private String token;
-}
+public record AuthResponse(String accessToken, String tokenType, long expiresIn, UsuarioDTO usuario) {}

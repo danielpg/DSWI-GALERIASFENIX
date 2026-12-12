@@ -13,7 +13,7 @@ public class PuestoEntity {
     @Column(length = 150) private String ubicacion;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "usuario_id") private UsuarioEntity usuario;
     @Enumerated(EnumType.STRING) @Column(length = 11) private EstadoPuesto estado = EstadoPuesto.DESOCUPADO;
-    @Column(name = "fecha_registro", insertable = false, updatable = false) private LocalDateTime fechaRegistro;
+    @Column(name = "fecha_registro", nullable = false, updatable = false) private LocalDateTime fechaRegistro = LocalDateTime.now(java.time.ZoneId.of("America/Lima"));
     @Column(columnDefinition = "TEXT") private String observaciones;
     public enum EstadoPuesto { OCUPADO, DESOCUPADO }
 }
