@@ -2,72 +2,49 @@ package com.fenix.configuration;
 
 import com.fenix.models.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
+import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.*;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
-    //Error nuevo
-
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ErrorResponse> handlerResponseStatusException(
-            ResponseStatusException ex,
-            HttpServletRequest request) {
-        HttpStatus httpStatus = HttpStatus.valueOf(ex.getStatusCode().value());
-
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(httpStatus.value())
-                .error(httpStatus.getReasonPhrase())
-                .message(ex.getReason())
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.status(httpStatus).body(errorResponse);
+    ResponseEntity<ErrorResponse> estado(ResponseStatusException ex,HttpServletRequest req) {
+        return error(HttpStatus.valueOf(ex.getStatusCode().value()), ex.getReason(), req);
     }
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handlerValidationException(
-            MethodArgumentNotValidException ex,
-            HttpServletRequest request
-    ) {
-        String message = ex.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .map(error -> error.getField() + ":" + error.getDefaultMessage())
-                .collect(Collectors.joining(", ")); //Concatena todos los valores del flujo
-
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.badRequest().body(errorResponse);
+    ResponseEntity<ErrorResponse> campos(MethodArgumentNotValidException ex,HttpServletRequest req) {
+        var mensaje = ex.getBindingResult().getFieldErrors().stream().map(e -> e.getField()+": "+e.getDefaultMessage()).collect(Collectors.joining("; "));
+        return error(HttpStatus.BAD_REQUEST,mensaje,req);
     }
-
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class, ConstraintViolationException.class})
+    ResponseEntity<ErrorResponse> entrada(Exception ex,HttpServletRequest req) {
+        return error(HttpStatus.BAD_REQUEST,"Datos de entrada inválidos o incompletos.",req);
+    }
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ErrorResponse> autenticacion(HttpServletRequest req) {
+        return error(HttpStatus.UNAUTHORIZED,"Credenciales inválidas o cuenta inactiva.",req);
+    }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ErrorResponse> conflicto(HttpServletRequest req) {
+        return error(HttpStatus.CONFLICT,"El registro entra en conflicto con los datos existentes.",req);
+    }
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handlerException(
-            Exception ex,
-            HttpServletRequest request
-    ) {
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                .error(HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase())
-                .message(ex.getMessage())
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.badRequest().body(errorResponse);
+    ResponseEntity<ErrorResponse> interno(Exception ex,HttpServletRequest req) {
+        log.error("Error al procesar {}",req.getRequestURI(),ex);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR,"No se pudo completar la operación.",req);
+    }
+    private ResponseEntity<ErrorResponse> error(HttpStatus status,String mensaje,HttpServletRequest req) {
+        return ResponseEntity.status(status).body(new ErrorResponse(LocalDateTime.now(),status.value(),status.getReasonPhrase(),mensaje,req.getRequestURI()));
     }
 }

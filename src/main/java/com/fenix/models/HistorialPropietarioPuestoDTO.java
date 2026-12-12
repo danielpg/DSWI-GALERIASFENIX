@@ -1,17 +1,21 @@
 package com.fenix.models;
 
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.List;
 import lombok.*;
-import java.time.LocalDateTime;
 
-@Data @Builder @NoArgsConstructor @AllArgsConstructor
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class HistorialPropietarioPuestoDTO {
-    private Long id;
-    @NotNull private Long puestoId;
-    @NotNull private Long usuarioId;
-    @NotNull private LocalDateTime fechaInicio;
-    private LocalDateTime fechaFin;
-    @NotNull private Long usuarioRegistroId;
-    @Size(max = 250) private String observacion;
+    private Long historialId;
+    private Long puestoId;
+    private String codigoPuesto;
+    private Long usuarioId;
+    private String propietario;
+    private OffsetDateTime fechaInicio;
+    private OffsetDateTime fechaFin;
+    private String observacion;
 }

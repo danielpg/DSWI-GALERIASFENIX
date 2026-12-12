@@ -1,12 +1,17 @@
 package com.fenix.repositories;
 
 import com.fenix.models.UsuarioEntity;
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.*;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.Optional;
-
 @Repository
-public interface IUsuarioRepository extends JpaRepository<UsuarioEntity, Long> {
+public interface IUsuarioRepository extends JpaRepository<UsuarioEntity,Long>, JpaSpecificationExecutor<UsuarioEntity> {
+    @EntityGraph(attributePaths="rol")
     Optional<UsuarioEntity> findByNombreUsuario(String nombreUsuario);
+    boolean existsByNombreUsuarioIgnoreCase(String nombreUsuario);
+    boolean existsByNumeroDocumentoAndIdNot(String numeroDocumento, Long id);
+    boolean existsByNumeroDocumento(String numeroDocumento);
 }
