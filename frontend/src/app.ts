@@ -88,7 +88,7 @@ export class AppComponent implements OnInit {
   readonly reportCaja=signal<Row|null>(null);
   readonly reportDeudas=signal<Row[]|null>(null);
   readonly money=money;
-  readonly methods=methods;
+  get methods(){return this.api.esAdmin()?methods:methods.filter(m=>m.value==='TRANSFERENCIA'||m.value==='DEPOSITO');}
   readonly debts=debts;
   readonly pagoCols=pagoCols;
   readonly cargoCols=cargoCols;
@@ -152,7 +152,9 @@ export class AppComponent implements OnInit {
       case 'puestos':return 'Nuevo puesto';
       case 'motivos-cobro':return 'Nuevo motivo';
       case 'cargos':return 'Generar cargos';
-      case 'pagos':return 'Registrar pago';
+      case 'pagos':
+      case 'portal/mis-cargos':
+      case 'portal/mis-pagos':return 'Registrar pago';
       default:return '';
     }
   }
@@ -245,6 +247,8 @@ export class AppComponent implements OnInit {
       case 'cargos':
         await this.beginCharge();break;
       case 'pagos':
+      case 'portal/mis-cargos':
+      case 'portal/mis-pagos':
         await this.beginPayment();break;
     }
   }
@@ -341,12 +345,17 @@ export class AppComponent implements OnInit {
   private async beginPayment(){
     this.busy.set(true);
     try{
-      await this.loadOwners();
-      if(!this.owners().length) throw new Error('No hay propietarios registrados.');
+      const isAdmin=this.api.esAdmin();
+      if(isAdmin){
+        await this.loadOwners();
+        if(!this.owners().length) throw new Error('No hay propietarios registrados.');
+      }
+      const usuarioId=isAdmin?null:this.api.usuario()?.usuarioId ?? null;
       this.pending.set([]);
-      this.payment={usuarioId:null,metodoPago:'EFECTIVO'};
+      this.payment={usuarioId,metodoPago:isAdmin?'EFECTIVO':'TRANSFERENCIA'};
       this.selectedIds.set([]);
       this.wizard.set('pago');
+      if(!isAdmin) await this.chooseOwner(usuarioId);
     }catch(e){this.showError(e);}
     finally{this.busy.set(false);}
   }
@@ -363,7 +372,9 @@ export class AppComponent implements OnInit {
     if(!id){this.pendingLoading.set(false);return;}
     this.pendingLoading.set(true);
     try{
-      const data=await this.allPages<Cargo>('/cargos',{usuarioId:id,estado:'PENDIENTE'});
+      const data=this.api.esAdmin()
+        ? await this.allPages<Cargo>('/cargos',{usuarioId:id,estado:'PENDIENTE'})
+        : await this.api.get<Cargo[]>('/portal/mis-cargos',{estado:'PENDIENTE'});
       if(stamp===this.pendingSeq) this.pending.set(data);
     }catch(e){if(stamp===this.pendingSeq)this.showError(e);}
     finally{if(stamp===this.pendingSeq)this.pendingLoading.set(false);}

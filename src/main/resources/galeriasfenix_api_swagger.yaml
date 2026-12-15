@@ -669,7 +669,10 @@ paths:
       tags: [Pagos]
       summary: Registrar pago
       description: |
-        Solo ADMINISTRADOR.
+        ADMINISTRADOR puede registrar pagos de cualquier propietario.
+        PROPIETARIO solo puede registrar pagos de sus propios cargos mediante
+        transferencia o depósito e indicando el número de operación.
+        El registro no inicia ni verifica la operación bancaria.
         Todos los cargos deben pertenecer al mismo propietario,
         estar pendientes y pagarse por su importe completo.
         El pago, sus detalles y la actualización de cargos deben
@@ -689,6 +692,8 @@ paths:
                 $ref: '#/components/schemas/Pago'
         '400':
           description: Datos o importes incorrectos
+        '403':
+          description: El propietario no tiene permiso sobre el usuario o cargo solicitado
         '409':
           description: Cargo pagado, duplicado o perteneciente a otro propietario
 

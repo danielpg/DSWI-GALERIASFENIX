@@ -31,6 +31,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/login").permitAll()
                 .requestMatchers("/api/v1/auth/me","/api/v1/auth/logout").authenticated()
                 .requestMatchers("/api/v1/portal/**").hasRole("PROPIETARIO")
+                .requestMatchers(HttpMethod.POST,"/api/v1/pagos").hasAnyRole("ADMINISTRADOR","PROPIETARIO")
                 .requestMatchers(HttpMethod.GET,"/api/v1/cargos","/api/v1/cargos/*","/api/v1/pagos","/api/v1/pagos/*","/api/v1/pagos/*/comprobante").hasAnyRole("ADMINISTRADOR","PROPIETARIO")
                 .requestMatchers("/api/v1/usuarios/**","/api/v1/puestos/**","/api/v1/motivos-cobro/**",
                     "/api/v1/cargos/**","/api/v1/pagos/**","/api/v1/reportes/**").hasRole("ADMINISTRADOR")

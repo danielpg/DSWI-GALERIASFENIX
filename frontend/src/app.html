@@ -161,9 +161,11 @@
       }@else{
         <form (ngSubmit)="submitPayment()">
           <div class="fields">
+            @if(api.esAdmin()){
             <label>Propietario *<select name="usuarioId" [(ngModel)]="payment['usuarioId']" (ngModelChange)="chooseOwner($event)" required><option [ngValue]="null">Seleccionar…</option>
               @for(o of ownerOptions;track o.value){<option [ngValue]="o.value">{{o.label}}</option>}
             </select></label>
+            }
             <label>Método *<select name="metodo" [(ngModel)]="payment['metodoPago']" required>
               @for(m of methods;track m.value){<option [ngValue]="m.value">{{m.label}}</option>}
             </select></label>
@@ -179,10 +181,11 @@
                 <label class="choice"><input type="checkbox" [checked]="selectedIds().includes(c.cargoId)" (change)="toggle(c.cargoId,$any($event.target).checked)" [disabled]="busy()">
                   <strong>{{c.codigoPuesto}}</strong><span>{{c.motivo || c['descripcion']}}</span><strong>{{money(num(c.monto))}}</strong>
                 </label>
-              }@empty{<p>El propietario no tiene cargos pendientes.</p>}
+              }@empty{<p>No hay cargos pendientes.</p>}
             }
           </fieldset>
           <p class="help">Se pagan cargos completos. No se aceptan pagos parciales.</p>
+          @if(!api.esAdmin()){<p class="help">Registra una transferencia o depósito ya realizado. El sistema no envía dinero ni verifica la operación con el banco.</p>}
           <div class="dialog-actions"><strong>Total: {{money(pagoTotal)}}</strong><button class="primary" type="submit" [disabled]="busy()||pendingLoading()||!selectedIds().length">Confirmar pago</button></div>
         </form>
       }
