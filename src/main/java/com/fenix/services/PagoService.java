@@ -42,15 +42,21 @@ public class PagoService implements IPagoService {
     @Override @Transactional
     public PagoDTO registrar(PagoCreate req) {
         if (new HashSet<>(req.cargoIds()).size()!=req.cargoIds().size()) throw conflicto("No repita cargos en el pago.");
+        var actor = datos.actor();
+        boolean esPropietario = "PROPIETARIO".equals(actor.getRol().getNombre());
+        if (esPropietario && !actor.getId().equals(req.usuarioId())) throw cargoNoAutorizado();
+        boolean requiereOperacion = req.metodoPago()==PagoEntity.MetodoPago.TRANSFERENCIA || req.metodoPago()==PagoEntity.MetodoPago.DEPOSITO;
+        if (esPropietario && !requiereOperacion) throw invalido("Registre una transferencia o un depósito.");
         String operacion = limpio(req.numeroOperacion());
-        if ((req.metodoPago()==PagoEntity.MetodoPago.TRANSFERENCIA || req.metodoPago()==PagoEntity.MetodoPago.DEPOSITO) && operacion==null)
+        if (requiereOperacion && operacion==null)
             throw invalido("Ingrese el número de operación.");
-        var usuario = datos.usuario(req.usuarioId());
+        var usuario = esPropietario ? actor : datos.usuario(req.usuarioId());
         if (!"PROPIETARIO".equals(usuario.getRol().getNombre())) throw invalido("El pago debe corresponder a un propietario.");
 
         var seleccion = new ArrayList<CargoEntity>();
         for (Long id : req.cargoIds().stream().sorted().toList()) {
-            var cargo = cargos.bloquear(id).orElseThrow(() -> invalidCargo(id));
+            var cargo = cargos.bloquear(id).orElseThrow(() -> esPropietario ? cargoNoAutorizado() : invalidCargo(id));
+            if (esPropietario && !cargo.getUsuario().getId().equals(actor.getId())) throw cargoNoAutorizado();
             if (!cargo.getUsuario().getId().equals(usuario.getId())) throw conflicto("Todos los cargos deben pertenecer al mismo propietario.");
             if (cargo.getEstado()!=CargoEntity.EstadoCargo.PENDIENTE || detalles.existsByCargoId(id))
                 throw conflicto("El cargo "+id+" ya está pagado.");
@@ -62,7 +68,7 @@ public class PagoService implements IPagoService {
         var pago = new PagoEntity();
         pago.setNumeroComprobante("GF-"+UUID.randomUUID().toString().replace("-","").substring(0,27).toUpperCase(Locale.ROOT));
         pago.setUsuario(usuario); pago.setMetodoPago(req.metodoPago()); pago.setNumeroOperacion(operacion);
-        pago.setMontoTotal(total); pago.setObservaciones(limpio(req.observaciones())); pago.setUsuarioRegistro(datos.actor());
+        pago.setMontoTotal(total); pago.setObservaciones(limpio(req.observaciones())); pago.setUsuarioRegistro(actor);
         pagos.save(pago);
         var registrados = new ArrayList<PagoDetalleEntity>();
         for (CargoEntity c : seleccion) {
@@ -115,5 +121,8 @@ public class PagoService implements IPagoService {
             p.getMetodoPago(),p.getMontoTotal(),p.getNumeroOperacion(),items);
     }
     private static String html(String texto) { return HtmlUtils.htmlEscape(texto); }
+    private static RuntimeException cargoNoAutorizado() {
+        return new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"No puede registrar el pago de otro propietario o de un cargo no disponible.");
+    }
     private static RuntimeException invalidCargo(Long id) { return invalido("No existe el cargo "+id+"."); }
 }

@@ -19,6 +19,33 @@ describe('Flujos Angular de Galerías Fénix',()=>{
     expect(app.nav.map(x=>x.id)).toEqual(['portal/mis-deudas/resumen','portal/mis-puestos','portal/mis-cargos','portal/mis-pagos']);
   });
 
+  it('permite al propietario registrar un cargo propio sin elegir otro usuario',async()=>{
+    api.usuario.set({usuarioId:7,nombreUsuario:'socio7',rol:'PROPIETARIO',estado:'ACTIVO'});
+    api.get.mockResolvedValue([{cargoId:8,codigoPuesto:'A001',motivo:'Mantenimiento',estado:'PENDIENTE',monto:85}]);
+    api.send.mockResolvedValue({pagoId:1,numeroComprobante:'GF-TEST',montoTotal:85});
+    const fixture=TestBed.createComponent(AppComponent);
+    const app=fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    app.open('portal/mis-cargos');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.heading button').textContent.trim()).toBe('Registrar pago');
+    await app.newRecord();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('select[name="usuarioId"]')).toBeNull();
+    expect(app.methods.map(m=>m.value)).toEqual(['TRANSFERENCIA','DEPOSITO']);
+    expect(api.get).toHaveBeenCalledWith('/portal/mis-cargos',{estado:'PENDIENTE'});
+    app.toggle(8,true);
+    await app.submitPayment();
+    expect(api.send).not.toHaveBeenCalled();
+    app.payment['numeroOperacion']='OPE-85';
+    await app.submitPayment();
+    expect(api.send).toHaveBeenCalledWith('POST','/pagos',expect.objectContaining({
+      usuarioId:7,metodoPago:'TRANSFERENCIA',numeroOperacion:'OPE-85',cargoIds:[8],
+    }));
+    expect(app.registered()?.numeroComprobante).toBe('GF-TEST');
+  });
+
   it('utiliza los contratos de cargo individual y cargo masivo',async()=>{
     const app=TestBed.createComponent(AppComponent).componentInstance;
     app.tab.set('cargos');

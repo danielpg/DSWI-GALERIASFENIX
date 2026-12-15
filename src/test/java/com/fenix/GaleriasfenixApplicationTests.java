@@ -95,6 +95,33 @@ class GaleriasfenixApplicationTests {
         for (var consulta : consultas) assertEquals(200,consulta.join().statusCode());
     }
 
+    @Test
+    void propietarioRegistraSoloSusCargos() throws Exception {
+        String admin=login("admin","FenixAdmin2026!");
+        String propietario=login("propietario","FenixSocio2026!");
+        String otro=login("socio2","FenixSocio2026!");
+        long cargo=post("/cargos",admin,"{\"puestoId\":1,\"motivoCobroId\":1,\"monto\":28.75}",201).path("cargoId").asLong();
+        long ajeno=post("/cargos",admin,"{\"puestoId\":3,\"motivoCobroId\":1,\"monto\":47.50}",201).path("cargoId").asLong();
+        String transferencia="{\"usuarioId\":2,\"metodoPago\":\"TRANSFERENCIA\",\"numeroOperacion\":\"QA-OPER-01\",\"cargoIds\":["+cargo+"]}";
+        post("/pagos",null,transferencia,401);
+        post("/pagos",otro,transferencia,403);
+        post("/pagos",propietario,transferencia.replace("\"usuarioId\":2","\"usuarioId\":3"),403);
+        post("/pagos",propietario,transferencia.replace("["+cargo+"]","["+cargo+","+ajeno+"]"),403);
+        post("/pagos",propietario,transferencia.replace("["+cargo+"]","[999999]"),403);
+        post("/pagos",propietario,transferencia.replace("\"numeroOperacion\":\"QA-OPER-01\",",""),400);
+        post("/pagos",propietario,transferencia.replace("TRANSFERENCIA","EFECTIVO"),400);
+        assertEquals("PENDIENTE",get("/cargos/"+cargo,admin).path("estado").asText());
+        assertEquals("PENDIENTE",get("/cargos/"+ajeno,admin).path("estado").asText());
+        var pago=post("/pagos",propietario,transferencia,201);
+        long pagoId=pago.path("pagoId").asLong();
+        assertEquals(28.75,pago.path("montoTotal").asDouble());
+        assertEquals("PAGADO",get("/cargos/"+cargo,propietario).path("estado").asText());
+        assertEquals(pago.path("numeroComprobante").asText(),get("/pagos/"+pagoId,admin).path("numeroComprobante").asText());
+        assertTrue(request("GET","/pagos/"+pagoId+"/comprobante",propietario,null).body().contains(pago.path("numeroComprobante").asText()));
+        assertEquals(403,request("GET","/pagos/"+pagoId+"/comprobante",otro,null).statusCode());
+        post("/pagos",propietario,transferencia,409);
+    }
+
     private String login(String user,String password) throws Exception {
         return post("/auth/login",null,"{\"nombreUsuario\":\""+user+"\",\"password\":\""+password+"\"}",200).path("accessToken").asText();
     }
