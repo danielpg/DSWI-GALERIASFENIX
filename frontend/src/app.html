@@ -155,6 +155,11 @@
               </label>
             }
           </fieldset>
+          <label class="choice">
+            <input type="checkbox" [checked]="allChargePlacesSelected" [indeterminate]="selectedIds().length > 0 && !allChargePlacesSelected"
+              (change)="toggleAllChargePlaces($any($event.target).checked)" [disabled]="busy() || !chargePlaces().length">
+            <strong>Seleccionar todos los puestos</strong>
+          </label>
           <p class="help">Se generará un cargo independiente por puesto seleccionado.</p>
           <div class="dialog-actions"><strong>Total: {{money(cargoTotal)}}</strong><button class="primary" type="submit" [disabled]="busy()||!selectedIds().length">Generar {{selectedIds().length || ''}}</button></div>
         </form>

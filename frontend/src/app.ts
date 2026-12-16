@@ -363,6 +363,12 @@ export class AppComponent implements OnInit {
     const item=this.chargeMotives().find(m=>m.motivoCobroId===id);
     this.charge['monto']=item?.precioSugerido ?? null;
   }
+  get allChargePlacesSelected(){
+    return this.chargePlaces().length>0 && this.selectedIds().length===this.chargePlaces().length;
+  }
+  toggleAllChargePlaces(enable:boolean){
+    this.selectedIds.set(enable?this.chargePlaces().map(p=>p.puestoId):[]);
+  }
   toggle(id:number,enable:boolean){
     this.selectedIds.update(list=>enable?[...new Set([...list,id])]:list.filter(value=>value!==id));
   }

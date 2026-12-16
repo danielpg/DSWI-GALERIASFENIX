@@ -46,6 +46,44 @@ describe('Flujos Angular de Galerías Fénix',()=>{
     expect(app.registered()?.numeroComprobante).toBe('GF-TEST');
   });
 
+  it('selecciona y desmarca todos los puestos desde el formulario de cargos',async()=>{
+    const fixture=TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const app=fixture.componentInstance;
+    app.tab.set('cargos');
+    app.wizard.set('cargo');
+    app.charge={motivoCobroId:3,monto:12.25};
+    app.chargePlaces.set([
+      {puestoId:5,codigo:'A001',estado:'OCUPADO'},
+      {puestoId:6,codigo:'A002',estado:'OCUPADO'},
+    ]);
+    fixture.detectChanges();
+    const host:HTMLElement=fixture.nativeElement;
+    const master=host.querySelector<HTMLInputElement>('fieldset.choices + label input')!;
+    const first=host.querySelector<HTMLInputElement>('fieldset.choices input')!;
+    expect(master.checked).toBe(false);
+    master.click();
+    fixture.detectChanges();
+    expect(app.selectedIds()).toEqual([5,6]);
+    expect(first.checked).toBe(true);
+    expect(app.cargoTotal).toBe(24.5);
+    first.click();
+    fixture.detectChanges();
+    expect(master.checked).toBe(false);
+    expect(master.indeterminate).toBe(true);
+    expect(app.cargoTotal).toBe(12.25);
+    master.click();
+    fixture.detectChanges();
+    expect(master.checked).toBe(true);
+    master.click();
+    fixture.detectChanges();
+    expect(app.selectedIds()).toEqual([]);
+    expect(first.checked).toBe(false);
+    expect(app.cargoTotal).toBe(0);
+    expect(api.send).not.toHaveBeenCalled();
+  });
+
   it('utiliza los contratos de cargo individual y cargo masivo',async()=>{
     const app=TestBed.createComponent(AppComponent).componentInstance;
     app.tab.set('cargos');
